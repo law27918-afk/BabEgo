@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>BabEgo</title>
+<style>
+  :root{
+    --ink:#1b1b1f;
+    --ink-soft:#3a3a42;
+    --paper:#faf8f4;
+    --paper-dim:#f0ede5;
+    --gold:#b8863b;
+    --gold-soft:#e4d3ad;
+    --line:#dcd6c8;
+    --good:#4c6e4a;
+    --bad:#a5453d;
+    --shadow: 0 1px 2px rgba(27,27,31,.06), 0 8px 24px rgba(27,27,31,.06);
+    --radius: 14px;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--ink);}
+  body{
+    font-family:var(--sans);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+  }
+  #app{
+    width:100%;
+    max-width:520px;
+    min-height:100vh;
+    background:var(--paper);
+    position:relative;
+    display:flex;
+    flex-direction:column;
+  }
+
+  /* ---------- header ---------- */
+  header{
+    padding:28px 20px 18px;
+    background:var(--ink);
+    color:var(--paper);
+    position:relative;
+    overflow:hidden;
+  }
+  header::after{
+    content:"";
+    position:absolute;
+    right:-40px; top:-40px;
+    width:140px; height:140px;
+    border:1px solid rgba(250,248,244,.14);
+    border-radius:50%;
+  }
+  header::before{
+    content:"";
+    position:absolute;
+    right:-10px; top:20px;
+    width:90px; height:90px;
+    border:1px solid rgba(250,248,244,.1);
+    border-radius:50%;
+  }
+  .brand{
+    font-family:var(--serif);
+    font-size:28px;
+    letter-spacing:.5px;
+    margin:0;
+    position:relative;
+    z-index:1;
+  }
+  .brand em{ color:var(--gold-soft); font-style:normal; }
+  .tagline{
+    font-size:12.5px;
+    color:rgba(250,248,244,.6);
+    margin-top:4px;
+    letter-spacing:.3px;
+    position:relative; z-index:1;
+  }
+
+  nav.tabs{
+    display:flex;
+    gap:2px;
+    padding:0 14px;
+    background:var(--ink);
+    position:sticky; top:0; z-index:20;
+  }
+  nav.tabs button{
+    flex:1;
+    background:transparent;
+    border:none;
+    color:rgba(250,248,244,.55);
+    font-family:var(--sans);
+    font-size:12.5px;
+    font-weight:600;
+    letter-spacing:.3px;
+    padding:12px 4px 14px;
+    border-bottom:2px solid transparent;
+    cursor:pointer;
+    transition:color .15s ease;
+  }
+  nav.tabs button.active{
+    color:var(--gold-soft);
+    border-bottom-color:var(--gold);
+  }
+
+  main{ flex:1; padding:20px 18px 100px; }
+  section.view{ display:none; animation:fade .25s ease; }
+  section.view.active{ display:block; }
+  @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;} }
+
+  h2.section-title{
+    font-family:var(--serif);
+    font-size:21px;
+    margin:0 0 4px;
+    color:var(--ink);
+  }
+  p.section-sub{
+    font-size:13px;
+    color:var(--ink-soft);
+    margin:0 0 20px;
+    line-height:1.5;
+  }
+
+  /* ---------- cards ---------- */
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px;
+    margin-bottom:14px;
+  }
+
+  .drop-zone{
+    border:1.5px dashed var(--gold);
+    border-radius:var(--radius);
+    padding:30px 16px;
+    text-align:center;
+    background:linear-gradient(180deg, #fff, var(--paper-dim));
+    cursor:pointer;
+    transition:border-color .15s;
+  }
+  .drop-zone:active{ border-color:var(--ink); }
+  .drop-zone .icon{ font-size:30px; display:block; margin-bottom:8px; }
+  .drop-zone .main-txt{ font-family:var(--serif); font-size:17px; color:var(--ink); }
+  .drop-zone .sub-txt{ font-size:12px; color:var(--ink-soft); margin-top:4px; }
+  input[type=file]{ display:none; }
+
+  .field{ margin-bottom:14px; }
+  .field label{
+    display:block;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:.4px;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+  .field input[type=text], .field input[type=url], .field input[type=number], .field textarea, .field select{
+    width:100%;
+    padding:11px 12px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    font-size:15px;
+    font-family:var(--sans);
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .field textarea{ resize:vertical; min-height:60px; }
+  .field input:focus, .field textarea:focus, .field select:focus{
+    outline:none; border-color:var(--gold);
+  }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    padding:13px 18px;
+    border-radius:10px;
+    border:none;
+    font-family:var(--sans);
+    font-weight:700;
+    font-size:14px;
+    letter-spacing:.2px;
+    cursor:pointer;
+    width:100%;
+  }
+  .btn-primary{ background:var(--ink); color:var(--paper); }
+  .btn-primary:active{ background:#000; }
+  .btn-primary:disabled{ background:#b8b6ae; cursor:not-allowed; }
+  .btn-gold{ background:var(--gold); color:#fff; }
+  .btn-ghost{ background:transparent; color:var(--ink); border:1px solid var(--line); }
+  .btn-sm{ padding:8px 12px; font-size:12.5px; width:auto; }
+
+  .preview-thumb{
+    margin-top:12px;
+    border-radius:10px;
+    overflow:hidden;
+    border:1px solid var(--line);
+    max-height:180px;
+  }
+  .preview-thumb img{ width:100%; display:block; object-fit:cover; }
+
+  /* ---------- loading ---------- */
+  .loading-box{
+    text-align:center; padding:30px 10px;
+  }
+  .spinner{
+    width:34px; height:34px;
+    border:3px solid var(--line);
+    border-top-color:var(--gold);
+    border-radius:50%;
+    margin:0 auto 14px;
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .loading-box .msg{ font-family:var(--serif); font-size:16px; color:var(--ink); }
+  .loading-box .sub{ font-size:12.5px; color:var(--ink-soft); margin-top:4px; }
+
+  /* ---------- result cards ---------- */
+  .result-tag{
+    display:inline-block;
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:.4px;
+    text-transform:uppercase;
+    padding:4px 9px;
+    border-radius:100px;
+    margin-bottom:10px;
+  }
+  .tag-economica{ background:#e7f0e6; color:var(--good); }
+  .tag-valor{ background:var(--gold-soft); color:#7a5a1e; }
+  .tag-experiencia{ background:#efe3f6; color:#6a3f8f; }
+  .tag-postre{ background:#fbe4e0; color:#9c4136; }
+
+  .option-card h3{
+    font-family:var(--serif);
+    font-size:19px;
+    margin:0 0 10px;
+  }
+  .dish-row{
+    display:flex; justify-content:space-between; gap:10px;
+    padding:9px 0;
+    border-bottom:1px solid var(--paper-dim);
+    font-size:14px;
+  }
+  .dish-row:last-of-type{ border-bottom:none; }
+  .dish-role{ font-size:11px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.3px; display:block; margin-bottom:2px;}
+  .dish-name{ font-weight:600; }
+  .dish-note{ font-size:12px; color:var(--gold); font-style:italic; }
+  .dish-price{ font-weight:700; white-space:nowrap; }
+  .option-total{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-top:12px; padding-top:12px; border-top:1.5px solid var(--ink);
+  }
+  .option-total .amt{ font-family:var(--serif); font-size:22px; }
+  .option-why{ font-size:13px; color:var(--ink-soft); margin-top:10px; line-height:1.5; }
+
+  .score-bar{
+    height:6px; background:var(--paper-dim); border-radius:100px; overflow:hidden; margin-top:8px;
+  }
+  .score-bar > div{ height:100%; background:var(--gold); }
+
+  .ranking-row{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 0; border-bottom:1px solid var(--paper-dim);
+  }
+  .ranking-row:last-child{ border-bottom:none; }
+  .rank-num{
+    width:24px; height:24px; border-radius:50%;
+    background:var(--ink); color:var(--paper);
+    font-size:11px; font-weight:800;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .rank-info{ flex:1; min-width:0; }
+  .rank-info .name{ font-size:13.5px; font-weight:700; }
+  .rank-info .reason{ font-size:11.5px; color:var(--ink-soft); }
+  .rank-score{ font-family:var(--serif); font-size:16px; flex-shrink:0; }
+
+  .warning-box{
+    background:#fbf1e4; border:1px solid var(--gold-soft);
+    border-radius:10px; padding:12px 14px; font-size:12.5px;
+    color:#7a5a1e; margin-bottom:16px; line-height:1.5;
+  }
+
+  /* ---------- restaurant list ---------- */
+  .rest-card{
+    display:flex; gap:12px; cursor:pointer;
+  }
+  .rest-photo{
+    width:64px; height:64px; border-radius:10px; flex-shrink:0;
+    background:var(--paper-dim) center/cover no-repeat;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; color:var(--gold);
+    border:1px solid var(--line);
+  }
+  .rest-info{ flex:1; min-width:0; }
+  .rest-info h3{ font-family:var(--serif); font-size:17px; margin:0 0 2px; }
+  .rest-meta{ font-size:12px; color:var(--ink-soft); }
+  .rest-stars{ font-size:12.5px; color:var(--gold); margin-top:4px; }
+  .empty-state{
+    text-align:center; padding:50px 20px; color:var(--ink-soft);
+  }
+  .empty-state .icon{ font-size:38px; margin-bottom:10px; display:block; }
+  .empty-state .main{ font-family:var(--serif); font-size:17px; color:var(--ink); margin-bottom:4px;}
+  .empty-state .sub{ font-size:13px; }
+
+  /* ---------- detail ---------- */
+  .detail-cover{
+    width:100%; height:170px; border-radius:var(--radius);
+    background:var(--paper-dim) center/cover no-repeat;
+    border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    color:var(--gold); font-size:32px;
+    margin-bottom:14px;
+  }
+  .info-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:11px 0; border-bottom:1px solid var(--paper-dim);
+    font-size:13.5px;
+  }
+  .info-row:last-child{ border-bottom:none; }
+  .info-row .k{ color:var(--ink-soft); }
+  .info-row .v{ font-weight:600; text-align:right; }
+  .info-row a{ color:var(--gold); text-decoration:none; font-weight:700; }
+
+  .star-picker{ display:flex; gap:6px; font-size:26px; }
+  .star-picker span{ cursor:pointer; color:var(--line); }
+  .star-picker span.on{ color:var(--gold); }
+
+  .visit-entry{
+    padding:10px 0; border-bottom:1px solid var(--paper-dim); font-size:13px;
+  }
+  .visit-entry:last-child{ border-bottom:none; }
+  .visit-entry .stars{ color:var(--gold); font-size:13px; }
+  .visit-entry .date{ color:var(--ink-soft); font-size:11.5px; }
+  .visit-entry .comment{ margin-top:3px; color:var(--ink-soft); }
+
+  /* ---------- fab / bottom bar ---------- */
+  .analysis-cta{
+    position:fixed;
+    bottom:0; left:0; right:0;
+    display:flex; justify-content:center;
+    padding:14px 18px calc(14px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg, rgba(250,248,244,0), var(--paper) 30%);
+    z-index:30;
+  }
+  .analysis-cta-inner{ width:100%; max-width:520px; }
+
+  /* toast */
+  #toast{
+    position:fixed; bottom:90px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:var(--paper);
+    padding:10px 18px; border-radius:100px; font-size:13px;
+    opacity:0; pointer-events:none; transition:all .25s ease;
+    z-index:100; white-space:nowrap;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(27,27,31,.5);
+    display:none; align-items:flex-end; justify-content:center;
+    z-index:200;
+  }
+  .modal-overlay.show{ display:flex; }
+  .modal-sheet{
+    width:100%; max-width:520px;
+    background:var(--paper);
+    border-radius:20px 20px 0 0;
+    padding:22px 20px calc(22px + env(safe-area-inset-bottom));
+    max-height:85vh; overflow-y:auto;
+  }
+  .modal-sheet h3{ font-family:var(--serif); font-size:20px; margin:0 0 16px; }
+  .modal-close{
+    position:absolute; top:14px; right:16px;
+    background:none; border:none; font-size:20px; color:var(--ink-soft); cursor:pointer;
+  }
+
+  ::-webkit-scrollbar{ width:0; height:0; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <p class="brand">Bab<em>Ego</em></p>
+    <p class="tagline">Para Lawrence &amp; Milagros — decidir qué pedir, sin drama</p>
+  </header>
+
+  <nav class="tabs">
+    <button class="active" data-tab="analizar">Analizar menú</button>
+    <button data-tab="restaurantes">Restaurantes</button>
+  </nav>
+
+  <main>
+
+    <!-- ===================== TAB: ANALIZAR ===================== -->
+    <section class="view active" id="view-analizar">
+
+      <div id="analizar-step-upload">
+        <h2 class="section-title">Sube el menú</h2>
+        <p class="section-sub">Foto, PDF o texto del menú. La IA arma las mejores combinaciones para los dos, según sus gustos.</p>
+
+        <div class="card">
+          <div class="drop-zone" id="dropZone">
+            <span class="icon">📋</span>
+            <span class="main-txt">Toca para subir el menú</span>
+            <span class="sub-txt">Imagen (JPG/PNG) o PDF</span>
+          </div>
+          <input type="file" id="fileInput" accept="image/*,application/pdf">
+          <div class="preview-thumb" id="previewThumb" style="display:none;"></div>
+        </div>
+
+        <div class="card">
+          <div class="field" style="margin-bottom:10px;">
+            <label for="restNameInput">Restaurante (opcional)</label>
+            <input type="text" id="restNameInput" placeholder="Ej: La Trattoria">
+          </div>
+          <p style="font-size:11.5px; color:var(--ink-soft); margin:0;">Si ya existe, se agrega este análisis a su historial. Si no, se crea nuevo.</p>
+        </div>
+
+        <button class="btn btn-primary" id="analyzeBtn" disabled>Analizar menú</button>
+      </div>
+
+      <div id="analizar-step-loading" style="display:none;">
+        <div class="card loading-box">
+          <div class="spinner"></div>
+          <div class="msg">Leyendo el menú…</div>
+          <div class="sub">Buscando la mejor combinación para ambos</div>
+        </div>
+      </div>
+
+      <div id="analizar-step-results" style="display:none;"></div>
+
+    </section>
+
+    <!-- ===================== TAB: RESTAURANTES ===================== -->
+    <section class="view" id="view-restaurantes">
+      <h2 class="section-title">Restaurantes guardados</h2>
+      <p class="section-sub">Menús ya analizados y lugares visitados, con su calificación.</p>
+      <div class="field">
+        <input type="text" id="restSearchInput" placeholder="Buscar por nombre o cocina...">
+      </div>
+      <div id="restaurantList"></div>
+    </section>
+
+  </main>
+
+  <div id="toast"></div>
+
+  <!-- Modal: detalle de restaurante -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal-sheet" style="position:relative;">
+      <button class="modal-close" id="closeDetail">✕</button>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, updateDoc, doc, getDoc,
+  getDocs, query, orderBy, serverTimestamp, arrayUnion
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* =========================================================
+   FIREBASE CONFIG — reemplaza con la config de tu proyecto
+   (Firebase Console > Project Settings > General > Your apps)
+========================================================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyC2Ojxi5ZpwvZiOj8s1sBOireZysT2B3ig",
+  authDomain: "babego-bab52.firebaseapp.com",
+  projectId: "babego-bab52",
+  storageBucket: "babego-bab52.firebasestorage.app",
+  messagingSenderId: "90613299192",
+  appId: "1:90613299192:web:eb71fac30f3ba6f90f080d"
+};
+
+let db = null;
+let firebaseReady = false;
+try {
+  const fbApp = initializeApp(firebaseConfig);
+  db = getFirestore(fbApp);
+  firebaseReady = true;
+} catch (e) {
+  console.warn("Firebase no configurado todavía:", e);
+}
+
+const RESTAURANTS_COL = "restaurantes";
+
+/* ---------------- Toast ---------------- */
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 2400);
+}
+
+/* ---------------- Tabs ---------------- */
+document.querySelectorAll('nav.tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('section.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('view-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'restaurantes') loadRestaurantList();
+  });
+});
+
+/* =========================================================
+   TAB 1 — ANALIZAR MENÚ
+========================================================= */
+const dropZone   = document.getElementById('dropZone');
+const fileInput  = document.getElementById('fileInput');
+const previewThumb = document.getElementById('previewThumb');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const restNameInput = document.getElementById('restNameInput');
+
+let uploadedFile = null; // { base64, mimeType, kind: 'image'|'pdf' }
+
+dropZone.addEventListener('click', ()=> fileInput.click());
+
+fileInput.addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const base64 = reader.result.split(',')[1];
+    uploadedFile = {
+      base64,
+      mimeType: file.type,
+      kind: file.type === 'application/pdf' ? 'pdf' : 'image'
+    };
+    analyzeBtn.disabled = false;
+
+    if (uploadedFile.kind === 'image') {
+      previewThumb.style.display = 'block';
+      previewThumb.innerHTML = `<img src="${reader.result}" alt="menú">`;
+    } else {
+      previewThumb.style.display = 'block';
+      previewThumb.innerHTML = `<div style="padding:16px; text-align:center; font-size:13px; color:var(--ink-soft);">📄 PDF cargado: ${file.name}</div>`;
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// El prompt de análisis ahora vive en el backend (functions/index.js), no aquí.
+
+analyzeBtn.addEventListener('click', async ()=>{
+  if (!uploadedFile) return;
+
+  document.getElementById('analizar-step-upload').style.display = 'none';
+  document.getElementById('analizar-step-loading').style.display = 'block';
+  document.getElementById('analizar-step-results').style.display = 'none';
+
+  try {
+    const response = await fetch("/api/analizar-menu", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        base64: uploadedFile.base64,
+        mimeType: uploadedFile.mimeType,
+        kind: uploadedFile.kind
+      })
+    });
+
+    if (!response.ok) throw new Error("Error del backend");
+    const result = await response.json();
+
+    renderResults(result);
+
+  } catch (err) {
+    console.error(err);
+    document.getElementById('analizar-step-loading').style.display = 'none';
+    document.getElementById('analizar-step-upload').style.display = 'block';
+    toast('No se pudo analizar el menú. Intenta de nuevo.');
+  }
+});
+
+const TAG_LABELS = {
+  economica: { cls: 'tag-economica', icon: '🥇', label: 'Más económica' },
+  valor:     { cls: 'tag-valor', icon: '💰', label: 'Mejor calidad/precio' },
+  experiencia: { cls: 'tag-experiencia', icon: '⭐', label: 'Mejor experiencia' },
+  postre:    { cls: 'tag-postre', icon: '🍰', label: 'Con postre' }
+};
+
+let lastAnalysisResult = null;
+
+function renderResults(result){
+  lastAnalysisResult = result;
+  document.getElementById('analizar-step-loading').style.display = 'none';
+  const container = document.getElementById('analizar-step-results');
+  container.style.display = 'block';
+  container.innerHTML = '';
+
+  if (result.advertencias?.length){
+    const w = document.createElement('div');
+    w.className = 'warning-box';
+    w.innerHTML = '⚠️ ' + result.advertencias.join(' · ');
+    container.appendChild(w);
+  }
+
+  (result.opciones || []).forEach(op=>{
+    const meta = TAG_LABELS[op.tipo] || { cls:'tag-valor', icon:'🍽️', label: op.titulo };
+    const card = document.createElement('div');
+    card.className = 'card option-card';
+    card.innerHTML = `
+      <span class="result-tag ${meta.cls}">${meta.icon} ${meta.label}</span>
+      <h3>${op.titulo}</h3>
+      ${op.platos.map(p => `
+        <div class="dish-row">
+          <div>
+            <span class="dish-role">${p.rol}</span>
+            <span class="dish-name">${p.nombre}</span>
+            ${p.nota ? `<div class="dish-note">${p.nota}</div>` : ''}
+          </div>
+          <span class="dish-price">${result.moneda || '$'}${Number(p.precio).toFixed(2)}</span>
+        </div>
+      `).join('')}
+      <div class="option-total">
+        <span>Total</span>
+        <span class="amt">${result.moneda || '$'}${Number(op.total).toFixed(2)}</span>
+      </div>
+      <p class="option-why">${op.porque || ''}</p>
+    `;
+    container.appendChild(card);
+  });
+
+  if (result.ranking?.length){
+    const maxScore = Math.max(...result.ranking.map(r=>r.puntaje));
+    const rc = document.createElement('div');
+    rc.className = 'card';
+    rc.innerHTML = `<h3 style="font-family:var(--serif); font-size:17px; margin:0 0 8px;">📊 Ranking de combinaciones</h3>` +
+      result.ranking.map((r,i)=>`
+        <div class="ranking-row">
+          <div class="rank-num">${i+1}</div>
+          <div class="rank-info">
+            <div class="name">${r.nombre}</div>
+            <div class="reason">${r.motivo || ''}</div>
+            <div class="score-bar"><div style="width:${(r.puntaje/100)*100}%"></div></div>
+          </div>
+          <div class="rank-score">${r.puntaje}</div>
+        </div>
+      `).join('');
+    container.appendChild(rc);
+  }
+
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex; gap:10px; margin-top:6px;';
+  actions.innerHTML = `
+    <button class="btn btn-gold" id="saveAnalysisBtn">Guardar restaurante</button>
+    <button class="btn btn-ghost" id="newAnalysisBtn">Nuevo análisis</button>
+  `;
+  container.appendChild(actions);
+
+  document.getElementById('saveAnalysisBtn').addEventListener('click', saveAnalysis);
+  document.getElementById('newAnalysisBtn').addEventListener('click', resetAnalyzer);
+}
+
+function resetAnalyzer(){
+  uploadedFile = null;
+  fileInput.value = '';
+  previewThumb.style.display = 'none';
+  previewThumb.innerHTML = '';
+  restNameInput.value = '';
+  analyzeBtn.disabled = true;
+  lastAnalysisResult = null;
+  document.getElementById('analizar-step-results').style.display = 'none';
+  document.getElementById('analizar-step-upload').style.display = 'block';
+}
+
+async function saveAnalysis(){
+  if (!firebaseReady){ toast('Configura Firebase primero (ver comentario en el código).'); return; }
+  if (!lastAnalysisResult) return;
+
+  const name = restNameInput.value.trim() || 'Restaurante sin nombre';
+  try {
+    await addDoc(collection(db, RESTAURANTS_COL), {
+      nombre: name,
+      instagram: '',
+      foto: '',
+      horarios: '',
+      direccion: '',
+      analisis: lastAnalysisResult,
+      visitas: [],
+      creado: serverTimestamp()
+    });
+    toast('Restaurante guardado ✓');
+    resetAnalyzer();
+  } catch (e){
+    console.error(e);
+    toast('Error guardando en Firebase');
+  }
+}
+
+/* =========================================================
+   TAB 2 — RESTAURANTES GUARDADOS
+========================================================= */
+const restaurantList = document.getElementById('restaurantList');
+const restSearchInput = document.getElementById('restSearchInput');
+let allRestaurantDocs = []; // cache local para filtrar sin volver a pedir a Firestore
+
+restSearchInput.addEventListener('input', ()=>{
+  const term = restSearchInput.value.trim().toLowerCase();
+  const filtered = term
+    ? allRestaurantDocs.filter(({r}) =>
+        r.nombre?.toLowerCase().includes(term) || r.cocina?.toLowerCase().includes(term))
+    : allRestaurantDocs;
+  renderRestaurantCards(filtered);
+});
+
+async function loadRestaurantList(){
+  if (!firebaseReady){
+    restaurantList.innerHTML = `
+      <div class="empty-state">
+        <span class="icon">🔌</span>
+        <div class="main">Firebase no está configurado</div>
+        <div class="sub">Reemplaza firebaseConfig en el código con las llaves de tu proyecto.</div>
+      </div>`;
+    return;
+  }
+  restaurantList.innerHTML = `<div class="loading-box"><div class="spinner"></div></div>`;
+
+  try {
+    const q = query(collection(db, RESTAURANTS_COL), orderBy('creado', 'desc'));
+    const snap = await getDocs(q);
+
+    if (snap.empty){
+      restaurantList.innerHTML = `
+        <div class="empty-state">
+          <span class="icon">🍽️</span>
+          <div class="main">Aún no hay restaurantes</div>
+          <div class="sub">Analiza un menú para empezar a guardar tu historial.</div>
+        </div>`;
+      return;
+    }
+
+    restaurantList.innerHTML = '';
+    allRestaurantDocs = [];
+    snap.forEach(docSnap=>{
+      allRestaurantDocs.push({ id: docSnap.id, r: docSnap.data() });
+    });
+    renderRestaurantCards(allRestaurantDocs);
+  } catch(e){
+    console.error(e);
+    restaurantList.innerHTML = `<div class="empty-state"><span class="icon">⚠️</span><div class="main">Error cargando restaurantes</div></div>`;
+  }
+}
+
+function renderRestaurantCards(items){
+  restaurantList.innerHTML = '';
+
+  if (items.length === 0){
+    restaurantList.innerHTML = `
+      <div class="empty-state">
+        <span class="icon">🔎</span>
+        <div class="main">Sin resultados</div>
+        <div class="sub">Prueba con otro término de búsqueda.</div>
+      </div>`;
+    return;
+  }
+
+  items.forEach(({id, r})=>{
+    const visitas = r.visitas || [];
+    const avg = visitas.length ? (visitas.reduce((s,v)=>s+v.estrellas,0)/visitas.length) : null;
+
+    const card = document.createElement('div');
+    card.className = 'card rest-card';
+    const metaParts = [];
+    if (r.cocina) metaParts.push(r.cocina);
+    metaParts.push(`${visitas.length} visita${visitas.length===1?'':'s'}`);
+    metaParts.push(r.analisis ? 'menú analizado' : 'sin análisis');
+    card.innerHTML = `
+      <div class="rest-photo" style="${r.foto ? `background-image:url('${r.foto}')` : ''}">${r.foto ? '' : '🍽️'}</div>
+      <div class="rest-info">
+        <h3>${r.nombre}</h3>
+        <div class="rest-meta">${metaParts.join(' · ')}</div>
+        ${avg ? `<div class="rest-stars">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5-Math.round(avg))} (${avg.toFixed(1)})</div>` : r.rating ? `<div class="rest-stars" style="color:var(--ink-soft);">Degusta: ${r.rating}/5</div>` : `<div class="rest-stars" style="color:var(--ink-soft);">Sin calificar</div>`}
+      </div>
+    `;
+    card.addEventListener('click', ()=> openDetail(id, r));
+    restaurantList.appendChild(card);
+  });
+}
+
+/* ---------------- Detalle / Modal ---------------- */
+const detailModal = document.getElementById('detailModal');
+const detailContent = document.getElementById('detailContent');
+document.getElementById('closeDetail').addEventListener('click', ()=> detailModal.classList.remove('show'));
+detailModal.addEventListener('click', (e)=>{ if (e.target === detailModal) detailModal.classList.remove('show'); });
+
+let currentDetailId = null;
+let selectedStars = 0;
+
+function openDetail(id, r){
+  currentDetailId = id;
+  selectedStars = 0;
+  const visitas = r.visitas || [];
+  const avg = visitas.length ? (visitas.reduce((s,v)=>s+v.estrellas,0)/visitas.length) : null;
+
+  detailContent.innerHTML = `
+    <div class="detail-cover" style="${r.foto ? `background-image:url('${r.foto}')` : ''}">${r.foto ? '' : '🍽️'}</div>
+    <h3 style="margin-top:0;">${r.nombre}</h3>
+    ${avg ? `<div class="rest-stars" style="margin-bottom:14px;">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5-Math.round(avg))} · ${avg.toFixed(1)} / 5 (${visitas.length} visita${visitas.length===1?'':'s'})</div>` : ''}
+
+    <div class="card" style="margin-bottom:12px;">
+      <div class="info-row">
+        <span class="k">Instagram</span>
+        <span class="v">${r.instagram ? `<a href="${r.instagram}" target="_blank" rel="noopener">Abrir ↗</a>` : '—'}</span>
+      </div>
+      <div class="info-row"><span class="k">Horarios</span><span class="v">${r.horarios || '—'}</span></div>
+      <div class="info-row"><span class="k">Dirección</span><span class="v">${r.direccion || '—'}</span></div>
+      <div class="info-row"><span class="k">Teléfono</span><span class="v">${r.telefono || '—'}</span></div>
+    </div>
+
+    <button class="btn btn-ghost btn-sm" id="editInfoBtn" style="margin-bottom:16px;">Editar info del lugar</button>
+
+    <div class="card" style="margin-bottom:12px;">
+      <h3 style="font-family:var(--serif); font-size:16px; margin:0 0 10px;">Calificar visita</h3>
+      <div class="star-picker" id="starPicker">
+        ${[1,2,3,4,5].map(n=>`<span data-star="${n}">★</span>`).join('')}
+      </div>
+      <div class="field" style="margin-top:12px;">
+        <textarea id="visitComment" placeholder="¿Qué tal la experiencia? (opcional)"></textarea>
+      </div>
+      <button class="btn btn-primary btn-sm" id="saveVisitBtn">Guardar calificación</button>
+    </div>
+
+    ${visitas.length ? `
+      <div class="card">
+        <h3 style="font-family:var(--serif); font-size:16px; margin:0 0 6px;">Visitas anteriores</h3>
+        ${visitas.slice().reverse().map(v=>`
+          <div class="visit-entry">
+            <span class="stars">${'★'.repeat(v.estrellas)}${'☆'.repeat(5-v.estrellas)}</span>
+            <span class="date"> · ${v.fecha || ''}</span>
+            ${v.comentario ? `<div class="comment">${v.comentario}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+  `;
+
+  document.querySelectorAll('#starPicker span').forEach(s=>{
+    s.addEventListener('click', ()=>{
+      selectedStars = parseInt(s.dataset.star);
+      document.querySelectorAll('#starPicker span').forEach(el=>{
+        el.classList.toggle('on', parseInt(el.dataset.star) <= selectedStars);
+      });
+    });
+  });
+
+  document.getElementById('saveVisitBtn').addEventListener('click', ()=> saveVisit(id));
+  document.getElementById('editInfoBtn').addEventListener('click', ()=> openEditInfo(id, r));
+
+  detailModal.classList.add('show');
+}
+
+async function saveVisit(id){
+  if (selectedStars === 0){ toast('Elige una calificación'); return; }
+  const comentario = document.getElementById('visitComment').value.trim();
+  const fecha = new Date().toLocaleDateString('es-PA', { year:'numeric', month:'short', day:'numeric' });
+
+  try {
+    await updateDoc(doc(db, RESTAURANTS_COL, id), {
+      visitas: arrayUnion({ estrellas: selectedStars, comentario, fecha })
+    });
+    toast('Calificación guardada ✓');
+    detailModal.classList.remove('show');
+    loadRestaurantList();
+  } catch(e){
+    console.error(e);
+    toast('Error guardando calificación');
+  }
+}
+
+/* ---------------- Editar info (instagram/foto/horarios) ---------------- */
+function openEditInfo(id, r){
+  detailContent.innerHTML = `
+    <h3 style="margin-top:0;">Editar información</h3>
+
+    <div class="card" style="margin-bottom:16px; background:var(--paper-dim);">
+      <label style="display:block; font-size:11.5px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; color:var(--ink-soft); margin-bottom:8px;">Buscar automáticamente</label>
+      <p style="font-size:12px; color:var(--ink-soft); margin:0 0 10px; line-height:1.5;">Busca el restaurante directamente en Degusta Panamá para completar dirección, teléfono y foto.</p>
+      <button class="btn btn-gold btn-sm" id="autoFetchBtn" style="width:100%;">🔍 Buscar "${r.nombre}"</button>
+      <div id="autoFetchStatus" style="display:none; text-align:center; padding:12px 0 2px; font-size:12.5px; color:var(--ink-soft);">
+        <div class="spinner" style="width:20px;height:20px;margin:0 auto 8px;"></div>
+        Buscando información…
+      </div>
+    </div>
+
+    <p style="font-size:12.5px; color:var(--ink-soft); margin-top:-8px; margin-bottom:16px;">
+      También puedes completar o corregir esto manualmente.
+    </p>
+    <div class="field">
+      <label>Link de Instagram</label>
+      <input type="url" id="editInstagram" placeholder="https://instagram.com/..." value="${r.instagram || ''}">
+    </div>
+    <div class="field">
+      <label>URL de foto de portada</label>
+      <input type="url" id="editFoto" placeholder="https://..." value="${r.foto || ''}">
+    </div>
+    <div class="field">
+      <label>Horarios</label>
+      <input type="text" id="editHorarios" placeholder="Ej: Lun-Dom 12pm-10pm" value="${r.horarios || ''}">
+    </div>
+    <div class="field">
+      <label>Dirección</label>
+      <input type="text" id="editDireccion" placeholder="Ej: Calle 50, Ciudad de Panamá" value="${r.direccion || ''}">
+    </div>
+    <div class="field">
+      <label>Teléfono</label>
+      <input type="text" id="editTelefono" placeholder="Ej: +507 6000-0000" value="${r.telefono || ''}">
+    </div>
+    <button class="btn btn-primary" id="saveInfoBtn">Guardar</button>
+  `;
+
+  document.getElementById('autoFetchBtn').addEventListener('click', ()=> autoFetchInfo(r.nombre));
+
+  document.getElementById('saveInfoBtn').addEventListener('click', async ()=>{
+    try {
+      const updated = {
+        instagram: document.getElementById('editInstagram').value.trim(),
+        foto: document.getElementById('editFoto').value.trim(),
+        horarios: document.getElementById('editHorarios').value.trim(),
+        direccion: document.getElementById('editDireccion').value.trim(),
+        telefono: document.getElementById('editTelefono').value.trim(),
+      };
+      await updateDoc(doc(db, RESTAURANTS_COL, id), updated);
+      toast('Información actualizada ✓');
+      const fresh = await getDoc(doc(db, RESTAURANTS_COL, id));
+      openDetail(id, fresh.data());
+      loadRestaurantList();
+    } catch(e){
+      console.error(e);
+      toast('Error guardando');
+    }
+  });
+}
+
+async function autoFetchInfo(nombreRestaurante){
+  const btn = document.getElementById('autoFetchBtn');
+  const status = document.getElementById('autoFetchStatus');
+  btn.style.display = 'none';
+  status.style.display = 'block';
+
+  try {
+    const response = await fetch(`/api/buscar-restaurante?nombre=${encodeURIComponent(nombreRestaurante)}`);
+    const info = await response.json();
+
+    if (!response.ok || !info.encontrado) {
+      status.style.display = 'none';
+      btn.style.display = 'block';
+      toast(info.error || 'No se encontró en Degusta Panamá');
+      return;
+    }
+
+    if (info.direccion) document.getElementById('editDireccion').value = info.direccion;
+    if (info.telefono) document.getElementById('editTelefono').value = info.telefono;
+    if (info.foto) document.getElementById('editFoto').value = info.foto;
+    if (info.horarioTexto) document.getElementById('editHorarios').value = info.horarioTexto;
+
+    status.style.display = 'none';
+    btn.style.display = 'block';
+    toast(`Info encontrada vía ${info.fuente} — revisa y guarda`);
+
+  } catch (err) {
+    console.error(err);
+    status.style.display = 'none';
+    btn.style.display = 'block';
+    toast('No se pudo conectar con el buscador');
+  }
+}
+</script>
+</body>
+</html>

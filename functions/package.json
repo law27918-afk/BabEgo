@@ -1,0 +1,17 @@
+{
+  "name": "babego-functions",
+  "description": "Backend de BabEgo: scraper de Degusta Panamá + proxy de análisis de menú",
+  "engines": { "node": "20" },
+  "main": "index.js",
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-functions": "^6.0.1",
+    "firebase-admin": "^12.6.0",
+    "cheerio": "^1.0.0",
+    "node-fetch": "^2.7.0"
+  }
+}

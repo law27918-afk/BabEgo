@@ -1,0 +1,13 @@
+{
+  "name": "babego-seed-catalog",
+  "private": true,
+  "description": "Script de un solo uso para pre-cargar un catálogo de restaurantes de Degusta Panamá en Firestore",
+  "scripts": {
+    "seed": "node seed-catalog.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "cheerio": "^1.0.0",
+    "node-fetch": "^2.7.0"
+  }
+}
