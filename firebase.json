@@ -10,7 +10,6 @@
     "public": ".",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "functions/**"],
     "rewrites": [
-      { "source": "/api/analizar-menu", "function": "analyzeMenu" },
       { "source": "/api/buscar-restaurante", "function": "scrapeRestaurant" }
     ]
   }

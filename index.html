@@ -401,15 +401,15 @@
 
       <div id="analizar-step-upload">
         <h2 class="section-title">Sube el menú</h2>
-        <p class="section-sub">Foto, PDF o texto del menú. La IA arma las mejores combinaciones para los dos, según sus gustos.</p>
+        <p class="section-sub">Foto del menú. Se lee con OCR local en tu propio dispositivo y se arma la mejor combinación con reglas — sin IA, sin costo.</p>
 
         <div class="card">
           <div class="drop-zone" id="dropZone">
             <span class="icon">📋</span>
-            <span class="main-txt">Toca para subir el menú</span>
-            <span class="sub-txt">Imagen (JPG/PNG) o PDF</span>
+            <span class="main-txt">Toca para subir una foto del menú</span>
+            <span class="sub-txt">JPG o PNG — funciona mejor con buena luz y sin ángulo</span>
           </div>
-          <input type="file" id="fileInput" accept="image/*,application/pdf">
+          <input type="file" id="fileInput" accept="image/*">
           <div class="preview-thumb" id="previewThumb" style="display:none;"></div>
         </div>
 
@@ -427,7 +427,7 @@
       <div id="analizar-step-loading" style="display:none;">
         <div class="card loading-box">
           <div class="spinner"></div>
-          <div class="msg">Leyendo el menú…</div>
+          <div class="msg" id="loadingMsg">Leyendo el menú…</div>
           <div class="sub">Buscando la mejor combinación para ambos</div>
         </div>
       </div>
@@ -460,6 +460,8 @@
 
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="menu-engine.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -512,44 +514,33 @@ document.querySelectorAll('nav.tabs button').forEach(btn=>{
 });
 
 /* =========================================================
-   TAB 1 — ANALIZAR MENÚ
+   TAB 1 — ANALIZAR MENÚ (OCR local + motor de reglas, sin backend)
 ========================================================= */
 const dropZone   = document.getElementById('dropZone');
 const fileInput  = document.getElementById('fileInput');
 const previewThumb = document.getElementById('previewThumb');
 const analyzeBtn = document.getElementById('analyzeBtn');
 const restNameInput = document.getElementById('restNameInput');
+const loadingMsg = document.getElementById('loadingMsg');
 
-let uploadedFile = null; // { base64, mimeType, kind: 'image'|'pdf' }
+let uploadedFile = null; // File object (imagen)
 
 dropZone.addEventListener('click', ()=> fileInput.click());
 
-fileInput.addEventListener('change', async (e)=>{
+fileInput.addEventListener('change', (e)=>{
   const file = e.target.files[0];
   if (!file) return;
 
+  uploadedFile = file;
+  analyzeBtn.disabled = false;
+
   const reader = new FileReader();
   reader.onload = () => {
-    const base64 = reader.result.split(',')[1];
-    uploadedFile = {
-      base64,
-      mimeType: file.type,
-      kind: file.type === 'application/pdf' ? 'pdf' : 'image'
-    };
-    analyzeBtn.disabled = false;
-
-    if (uploadedFile.kind === 'image') {
-      previewThumb.style.display = 'block';
-      previewThumb.innerHTML = `<img src="${reader.result}" alt="menú">`;
-    } else {
-      previewThumb.style.display = 'block';
-      previewThumb.innerHTML = `<div style="padding:16px; text-align:center; font-size:13px; color:var(--ink-soft);">📄 PDF cargado: ${file.name}</div>`;
-    }
+    previewThumb.style.display = 'block';
+    previewThumb.innerHTML = `<img src="${reader.result}" alt="menú">`;
   };
   reader.readAsDataURL(file);
 });
-
-// El prompt de análisis ahora vive en el backend (functions/index.js), no aquí.
 
 analyzeBtn.addEventListener('click', async ()=>{
   if (!uploadedFile) return;
@@ -557,20 +548,29 @@ analyzeBtn.addEventListener('click', async ()=>{
   document.getElementById('analizar-step-upload').style.display = 'none';
   document.getElementById('analizar-step-loading').style.display = 'block';
   document.getElementById('analizar-step-results').style.display = 'none';
+  loadingMsg.textContent = 'Leyendo el menú (OCR local)…';
 
   try {
-    const response = await fetch("/api/analizar-menu", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        base64: uploadedFile.base64,
-        mimeType: uploadedFile.mimeType,
-        kind: uploadedFile.kind
-      })
+    // PSM 4 = columna única, tamaños variables — el que mejor funcionó
+    // en pruebas con menús de varias columnas.
+    const worker = await Tesseract.createWorker('spa', 1, {
+      logger: (m)=>{
+        if (m.status === 'recognizing text') {
+          loadingMsg.textContent = `Leyendo el menú… ${Math.round(m.progress * 100)}%`;
+        }
+      }
     });
+    await worker.setParameters({ tessedit_pageseg_mode: '4' });
+    const ocrResult = await worker.recognize(uploadedFile);
+    await worker.terminate();
 
-    if (!response.ok) throw new Error("Error del backend");
-    const result = await response.json();
+    loadingMsg.textContent = 'Aplicando las reglas…';
+
+    // pequeña pausa para que se alcance a ver el mensaje (la función es rápida, <1s)
+    await new Promise(r => setTimeout(r, 200));
+
+    const result = analizarMenuLocal(ocrResult.data.text);
+    result._rawOcrText = ocrResult.data.text; // se guarda por si se quiere revisar, no se muestra por default
 
     renderResults(result);
 
@@ -578,7 +578,7 @@ analyzeBtn.addEventListener('click', async ()=>{
     console.error(err);
     document.getElementById('analizar-step-loading').style.display = 'none';
     document.getElementById('analizar-step-upload').style.display = 'block';
-    toast('No se pudo analizar el menú. Intenta de nuevo.');
+    toast('No se pudo leer la foto. Intenta con mejor luz o menos ángulo.');
   }
 });
 
@@ -679,6 +679,9 @@ async function saveAnalysis(){
   if (!lastAnalysisResult) return;
 
   const name = restNameInput.value.trim() || 'Restaurante sin nombre';
+  // se guarda sin los campos de depuración (platosDetectados, texto crudo de OCR)
+  const { platosDetectados, _rawOcrText, ...analisisLimpio } = lastAnalysisResult;
+
   try {
     await addDoc(collection(db, RESTAURANTS_COL), {
       nombre: name,
@@ -686,7 +689,7 @@ async function saveAnalysis(){
       foto: '',
       horarios: '',
       direccion: '',
-      analisis: lastAnalysisResult,
+      analisis: analisisLimpio,
       visitas: [],
       creado: serverTimestamp()
     });
@@ -809,6 +812,8 @@ function openDetail(id, r){
     ${avg ? `<div class="rest-stars" style="margin-bottom:14px;">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5-Math.round(avg))} · ${avg.toFixed(1)} / 5 (${visitas.length} visita${visitas.length===1?'':'s'})</div>` : ''}
 
     <div class="card" style="margin-bottom:12px;">
+      <div class="info-row"><span class="k">Cocina</span><span class="v">${r.cocina || '—'}</span></div>
+      <div class="info-row"><span class="k">Rating Degusta</span><span class="v">${r.rating ? r.rating + ' / 5' : '—'}</span></div>
       <div class="info-row">
         <span class="k">Instagram</span>
         <span class="v">${r.instagram ? `<a href="${r.instagram}" target="_blank" rel="noopener">Abrir ↗</a>` : '—'}</span>
@@ -816,6 +821,7 @@ function openDetail(id, r){
       <div class="info-row"><span class="k">Horarios</span><span class="v">${r.horarios || '—'}</span></div>
       <div class="info-row"><span class="k">Dirección</span><span class="v">${r.direccion || '—'}</span></div>
       <div class="info-row"><span class="k">Teléfono</span><span class="v">${r.telefono || '—'}</span></div>
+      ${r.degustaUrl ? `<div class="info-row"><span class="k">Ficha en Degusta</span><span class="v"><a href="${r.degustaUrl}" target="_blank" rel="noopener">Ver original ↗</a></span></div>` : ''}
     </div>
 
     <button class="btn btn-ghost btn-sm" id="editInfoBtn" style="margin-bottom:16px;">Editar info del lugar</button>

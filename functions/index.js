@@ -1,28 +1,24 @@
 /**
  * BabEgo — backend (Firebase Cloud Functions v2)
  * -------------------------------------------------
- * 1) scrapeRestaurant  -> busca un restaurante en Degusta Panamá y
- *    devuelve nombre, dirección, teléfono, cocina, rating y foto,
- *    extraídos directamente del HTML (sin usar IA, sin costo por token).
+ * scrapeRestaurant -> busca un restaurante en Degusta Panamá y
+ * devuelve nombre, dirección, teléfono, cocina, rating y foto,
+ * extraídos directamente del HTML (sin usar IA, sin costo por token).
  *
- * 2) analyzeMenu       -> recibe la foto/PDF del menú desde el frontend
- *    y llama a la API de Claude desde el servidor, así la API key
- *    nunca queda expuesta en el navegador.
+ * El análisis de menú (OCR + motor de reglas) ahora corre 100% en el
+ * navegador — ver menu-engine.js — así que ya no necesita backend ni
+ * API key de Anthropic.
  *
  * Deploy:
  *   cd functions
  *   npm install
- *   firebase functions:secrets:set ANTHROPIC_API_KEY
  *   firebase deploy --only functions
  */
 
 const { onRequest } = require("firebase-functions/v2/https");
-const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const cheerio = require("cheerio");
 const fetch = require("node-fetch");
-
-const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 
 const DEGUSTA_BASE = "https://www.degustapanama.com";
 const UA =
@@ -157,124 +153,3 @@ async function fetchHtml(url) {
   if (!r.ok) throw new Error(`HTTP ${r.status} al pedir ${url}`);
   return await r.text();
 }
-
-/* ============================================================
-   2) PROXY DE ANÁLISIS DE MENÚ (Claude API, key server-side)
-============================================================ */
-const SYSTEM_PROMPT = `Eres un asistente que analiza menús de restaurantes para recomendar la mejor combinación de platos para dos personas: Lawrence y Milagros.
-
-PERFIL DE MILAGROS
-Carnes que come: res, pollo, cerdo, tocino, jamón, chorizo, pepperoni.
-Pescados que come: salmón, corvina, pescado blanco. NO come sushi ni mariscos (camarón, pulpo, calamar, ostras, mejillones, etc.)
-Pastas y harinas: pasta (máxima prioridad), pizza (le gusta mucho), pan, papas fritas, puré de papa, arroz, tortillas.
-Lácteos: mozzarella, parmesano, cheddar, burrata, leche.
-Huevo: sí.
-Vegetales que sí come: tomate, zanahoria. No asumir que come otros vegetales — si un plato trae otros vegetales como acompañamiento retirable, márcalo "Apto retirando X".
-Hierbas/condimentos: ajo, cilantro, perejil, albahaca, orégano, pesto.
-Frutas: limón, piña, fresas, manzana, pera.
-Salsas: BBQ, salsa de tomate, honey mustard, salsa de ajo, chimichurri.
-Postre favorito: Tiramisú (prioridad alta si está disponible).
-
-PERFIL DE LAWRENCE
-Come prácticamente todo (carnes, pollo, cerdo, pescados, mariscos, sushi, pastas, pizzas, vegetales, quesos, postres). Única excepción: NO come ostras.
-
-PROCESO
-1. Encuentra TODOS los platos compatibles con Milagros, priorizando: pasta > pizza > carne > pollo > cerdo > salmón > corvina > pescado blanco.
-2. Elige el plato de Lawrence priorizando: especialidad de la casa, mejor relación calidad/precio, platos icónicos, variedad respecto al plato de Milagros.
-3. Busca una entrada compartible, apta para ambos, la más económica posible. Si no hay una buena, indícalo.
-4. Busca postres. Si hay Tiramisú, dale prioridad.
-5. No descartes un plato solo por tener un ingrediente removible — indica "Apto retirando X".
-6. Compara: (A) entrada + dos platos, (B) postre + dos platos, (C) entrada + postre + dos platos. Si la diferencia es ≤15% del total, recomienda también la opción más completa.
-
-PUNTUACIÓN (sobre 100)
-Precio: 40 pts (más barato = más puntos). Compatibilidad: 25 pts. Calidad gastronómica (especialidades, ingredientes premium): 20 pts. Experiencia (variedad, entrada, postre): 15 pts.
-
-Responde ÚNICAMENTE con un objeto JSON válido, sin markdown, sin backticks, sin texto antes o después, con esta forma exacta:
-{
-  "advertencias": ["string, ej: menú incompleto, no se ven postres. Array vacío si no hay advertencias."],
-  "opciones": [
-    {
-      "tipo": "economica" | "valor" | "experiencia" | "postre",
-      "titulo": "string corto, ej: Opción más económica",
-      "platos": [
-        {"rol": "Entrada" | "Plato Milagros" | "Plato Lawrence" | "Postre", "nombre": "string", "nota": "string o null, ej: Apto retirando cebolla", "precio": number}
-      ],
-      "total": number,
-      "porque": "string explicando por qué vale la pena o por qué es la mejor opción, 1-2 frases"
-    }
-  ],
-  "ranking": [
-    {"nombre": "string, nombre corto de la combinación", "total": number, "puntaje": number, "motivo": "string breve"}
-  ],
-  "moneda": "string, símbolo o código detectado en el menú, ej: $"
-}
-
-Incluye SIEMPRE la opción "economica" y "valor". Incluye "experiencia" solo si hay una combinación claramente mejor que valga un incremento razonable. Incluye "postre" solo si el menú tiene Tiramisú u otros postres aptos. El ranking debe listar todas las combinaciones evaluadas, ordenadas de mejor a peor puntaje.`;
-
-exports.analyzeMenu = onRequest(
-  {
-    region: "us-central1",
-    cors: true,
-    timeoutSeconds: 60,
-    memory: "512MiB",
-    secrets: [ANTHROPIC_API_KEY],
-  },
-  async (req, res) => {
-    withCors(res);
-    if (req.method === "OPTIONS") return res.status(204).send("");
-    if (req.method !== "POST") return res.status(405).json({ error: "Usa POST" });
-
-    const { base64, mimeType, kind } = req.body || {};
-    if (!base64 || !mimeType) {
-      return res.status(400).json({ error: "Faltan 'base64' y 'mimeType' del menú" });
-    }
-
-    try {
-      const contentBlock =
-        kind === "pdf"
-          ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } }
-          : { type: "image", source: { type: "base64", media_type: mimeType, data: base64 } };
-
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": ANTHROPIC_API_KEY.value(),
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-6",
-          max_tokens: 4000,
-          system: SYSTEM_PROMPT,
-          messages: [
-            {
-              role: "user",
-              content: [
-                contentBlock,
-                { type: "text", text: "Analiza este menú y devuelve el JSON con las recomendaciones." },
-              ],
-            },
-          ],
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        logger.error("Error de Anthropic API", data);
-        return res.status(502).json({ error: "Error consultando la API de Claude" });
-      }
-
-      const textBlock = (data.content || []).find((b) => b.type === "text");
-      if (!textBlock) throw new Error("Sin respuesta de texto del modelo");
-
-      const clean = textBlock.text.trim().replace(/^```json\s*/i, "").replace(/```$/, "").trim();
-      const match = clean.match(/\{[\s\S]*\}/);
-      const result = JSON.parse(match ? match[0] : clean);
-
-      return res.status(200).json(result);
-    } catch (err) {
-      logger.error("Error en analyzeMenu", err);
-      return res.status(500).json({ error: "No se pudo analizar el menú" });
-    }
-  }
-);
